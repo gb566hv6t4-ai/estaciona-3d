@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Estaciona 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17232d;color:white;font:16px system-ui}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#101922;gap:5px}
+#game{display:block;width:100vw;height:calc(100dvh - 205px);background:#8fc4df;touch-action:none}
+#controls{height:130px;display:flex;justify-content:space-around;align-items:center;gap:8px;padding:8px}
+.btn{background:#294354;color:white;border:1px solid #718696;border-radius:16px;width:76px;height:88px;font-weight:bold;font-size:17px;touch-action:none}
+.steer{display:flex;gap:8px}
+.steer .btn{width:55px;height:55px;border-radius:50%}
+#msg{font-size:12px;color:#cbd8e2;text-align:center;padding:4px}
+</style>
+</head>
+<body>
+
+<header>
+<b>🚗 ESTACIONA 3D</b>
+<span id="info">Fase 1/5 · Batidas: 0</span>
+<button onclick="reset()">Reiniciar</button>
+</header>
+
+<canvas id="game"></canvas>
+
+<div id="controls">
+<button class="btn" id="rev">RÉ<br>▼</button>
+<div class="steer">
+<button class="btn" id="left">↶</button>
+<button class="btn" id="right">↷</button>
+</div>
+<button class="btn" id="go">FRENTE<br>▲</button>
+</div>
+
+<div id="msg">Segure os controles. Estacione na vaga amarela!</div>
+
+<script>
+const c=document.querySelector('#game');
+const x=c.getContext('2d');
+const info=document.querySelector('#info');
+const msg=document.querySelector('#msg');
+
+let W,H,d=1,car,phase=1,hits=0,down={},won=false;
+
+function size(){
+let r=c.getBoundingClientRect();
+d=devicePixelRatio||1;
+c.width=r.width*d;
+c.height=r.height*d;
+W=r.width;H=r.height;
+x.setTransform(d,0,0,d,0,0);
+if(!car)reset();
+}
+
+function reset(){
+car={x:W*.5,y:H*.78,a:-Math.PI/2,v:0};
+won=false;
+msg.textContent='Segure os controles. Estacione na vaga amarela!';
+hud();
+}
+
+function hud(){
+info.textContent=`Fase ${phase}/5 · Batidas: ${hits}`;
+}
+
+function rect(a,b,w,h,col){
+x.fillStyle=col;
+x.fillRect(a,b,w,h);
+}
+
+function carDraw(px,py,a,col,s=1){
+x.save();
+x.translate(px,py);
+x.rotate(a);
+x.scale(s,s);
+x.fillStyle='#202a32';
+x.fillRect(-19,-30,38,60);
+x.fillStyle=col;
+x.fillRect(-16,-28,32,56);
+x.fillStyle='#b9dce8';
+x.fillRect(-13,-12,26,23);
+x.fillStyle='#fff1bd';
+x.fillRect(-13,-27,8,4);
+x.fillRect(5,-27,8,4);
+x.fillStyle='#ff554d';
+x.fillRect(-13,23,8,4);
+x.fillRect(5,23,8,4);
+x.restore();
+}
+
+function draw(){
+x.clearRect(0,0,W,H);
+
+let g=x.createLinearGradient(0,0,0,H);
+g.addColorStop(0,'#8fc8e5');
+g.addColorStop(.43,'#c5dfce');
+g.addColorStop(.44,'#70a976');
+g.addColorStop(1,'#528d59');
+
+x.fillStyle=g;
+x.fillRect(0,0,W,H);
+
+for(let i=0;i<4;i++){
+rect(i*W/3,H*.13,W*.12,H*.22,
+['#e8e2d5','#d9d7d1','#e9d8c6'][i%3]);
+}
+
+x.fillStyle='#858c8e';
+x.beginPath();
+x.moveTo(W*.03,H*.35);
+x.lineTo(W*.97,H*.35);
+x.lineTo(W*1.08,H);
+x.lineTo(-W*.08,H);
+x.fill();
+
+for(let i=0;i<5;i++){
+let bx=W*(.08+i*.18);
+let by=H*.45;
+let bw=W*.16;
+let bh=H*.2;
+
+x.strokeStyle=i===phase-1?'#ffe13a':'#f4f2e9';
+x.lineWidth=i===phase-1?4:2;
+x.strokeRect(bx,by,bw,bh);
+
+if(i!==phase-1){
+carDraw(bx+bw/2,by+bh/2,0,'#d7e3e7',.62);
+}else{
+x.fillStyle='#ffe36b';
+x.font='bold 12px system-ui';
+x.fillText('VAGA',bx+bw/2-17,by+bh/2+4);
+}
+}
+
+carDraw(car.x,car.y,car.a,'#e97860',.9);
+
+if(won){
+x.fillStyle='#132431dd';
+x.fillRect(W*.12,H*.43,W*.76,65);
+x.fillStyle='white';
+x.textAlign='center';
+x.font='bold 18px system-ui';
+x.fillText(phase===5?'VOCÊ VENCEU!':'FASE CONCLUÍDA!',W/2,H*.43+28);
+x.font='12px system-ui';
+x.fillText('Toque em Reiniciar para jogar novamente',W/2,H*.43+48);
+x.textAlign='left';
+}
+}
+
+function update(dt){
+if(!won){
+let acc=down.go?145:down.rev?-110:0;
+
+car.v+=acc*dt;
+car.v*=Math.pow(.985,dt*60);
+car.v=Math.max(-95,Math.min(145,car.v));
+
+let s=(down.left?-1:0)+(down.right?1:0);
+
+car.a+=s*2.1*dt*
+(.25+Math.min(1,Math.abs(car.v)/80))*
+Math.sign(car.v||1);
+
+let ox=car.x,oy=car.y;
+
+car.x+=Math.cos(car.a)*car.v*dt;
+car.y+=Math.sin(car.a)*car.v*dt;
+
+if(car.x<22||car.x>W-22||car.y<H*.38||car.y>H-12){
+car.x=ox;
+car.y=oy;
+car.v*=-.25;
+hits++;
+hud();
+}
+
+let tx=W*(.16+(phase-1)*.18);
+let ty=H*.55;
+
+if(Math.hypot(car.x-tx,car.y-ty)<24&&Math.abs(car.v)<22){
+won=true;
+msg.textContent='Boa manobra!';
+
+setTimeout(()=>{
+if(won&&phase<5){
+phase++;
+reset();
+hud();
+}
+},1200);
+}
+}
+}
+
+let last=0;
+
+function loop(t){
+let dt=Math.min((t-last)/1000||0,.04);
+last=t;
+update(dt);
+draw();
+requestAnimationFrame(loop);
+}
+
+['go','rev','left','right'].forEach(id=>{
+let el=document.getElementById(id);
+let k=id==='go'?'go':id==='rev'?'rev':id;
+
+el.onpointerdown=e=>{
+e.preventDefault();
+down[k]=true;
+};
+
+['pointerup','pointercancel','pointerleave'].forEach(ev=>{
+el.addEventListener(ev,e=>{down[k]=false;});
+});
+});
+
+window.addEventListener('resize',size);
+size();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
